@@ -26,9 +26,9 @@ import * as path from 'path';
 export const BRAND_NAME = 'LIVI';
 export const BRAND_WHATSAPP = '0959010268';
 export const BRAND_WHATSAPP_URL = 'https://wa.me/593959010268';
-export const BRAND_CONTACT_EMAIL = 'contacto@liviec.com';
+export const BRAND_CONTACT_EMAIL = 'contacto@livibags.com';
 /** Sitio público: respaldo para el logo cuando FRONTEND_URL no sirve. */
-export const PUBLIC_SITE_URL = 'https://liviec.com';
+export const PUBLIC_SITE_URL = 'https://livibags.com';
 /** El logo oficial vive en el `public/` del front. */
 export const BRAND_LOGO_PATH = '/logo-livi.png';
 /** CID del logo inline: viaja adjunto en cada correo (lo agrega EmailService),

@@ -19,7 +19,7 @@ export class CreateCampaignDto {
   @IsString()
   ctaText?: string;
 
-  @ApiProperty({ required: false, example: 'https://liviec.com/catalogo' })
+  @ApiProperty({ required: false, example: 'https://livibags.com/catalogo' })
   @IsOptional()
   @IsString()
   ctaUrl?: string;

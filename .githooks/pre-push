@@ -1,0 +1,3 @@
+#!/bin/sh
+# Antes de cada push sube las variables de .env.render a Render.
+node scripts/sync-render-env.mjs || true

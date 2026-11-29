@@ -89,7 +89,7 @@ async function bootstrap() {
     next();
   });
 
-  // CORS: en producción se permiten los dominios propios (liviec.com y
+  // CORS: en producción se permiten los dominios propios (livibags.com y
   // subdominios) más los orígenes de FRONTEND_URL + CORS_ORIGINS (separados
   // por coma); en desarrollo se permite cualquier origen.
   const allowedOrigins = [
@@ -98,10 +98,10 @@ async function bootstrap() {
   ]
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  // Dominio real: liviec.com. Se deja livi.ec por si algún enlace viejo sigue
+  // Dominio real: livibags.com. Se deja livi.ec por si algún enlace viejo sigue
   // apuntando al dominio anterior.
   const ownDomainRegex =
-    /^https:\/\/([a-z0-9-]+\.)*(liviec\.com|livi\.ec)$/i;
+    /^https:\/\/([a-z0-9-]+\.)*(livibags\.com|livi\.ec)$/i;
   app.enableCors({
     origin: isProd
       ? (origin, callback) => {

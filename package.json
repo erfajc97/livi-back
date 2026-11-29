@@ -27,7 +27,9 @@
     "seed": "ts-node -r tsconfig-paths/register src/database/seeders/index.ts",
     "seed:prod": "node dist/database/seeders/index.js",
     "export:openapi": "ts-node --transpile-only -r tsconfig-paths/register scripts/export-openapi.ts",
-    "cleanup:prod": "ts-node --transpile-only -r tsconfig-paths/register scripts/cleanup-prod-data.ts"
+    "cleanup:prod": "ts-node --transpile-only -r tsconfig-paths/register scripts/cleanup-prod-data.ts",
+    "render:env": "node scripts/sync-render-env.mjs",
+    "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
     "@nestjs/common": "^10.3.0",

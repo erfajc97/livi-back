@@ -43,3 +43,6 @@ lerna-debug.log*
 # TypeORM
 *.sqlite
 *.db
+
+# Variables de producción que se suben a Render
+.env.render
