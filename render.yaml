@@ -19,7 +19,7 @@ services:
     name: livi-api
     runtime: node
     plan: starter # el free duerme tras 15 min; producción corre en starter
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/main.js
     healthCheckPath: /api/health
     autoDeploy: true
