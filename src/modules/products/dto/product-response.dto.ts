@@ -46,6 +46,9 @@ export class ProductResponseDto {
   @ApiProperty({ required: false, description: 'JSON array de tallas disponibles' })
   sizes?: string;
 
+  @ApiProperty({ required: false, nullable: true, description: 'Etiqueta de la tarjeta ("Navidad", "Nuevo")' })
+  label?: string | null;
+
   @ApiProperty({ required: false, description: 'JSON array de posts de Instagram { url, image }' })
   instagramPosts?: string;
 
@@ -106,6 +109,7 @@ export class ProductResponseDto {
     this.commonUses = product.commonUses;
     this.pairsWith = product.pairsWith;
     this.sizes = product.sizes;
+    this.label = product.label ?? null;
     this.instagramPosts = product.instagramPosts;
     this.salesCount = product.salesCount ?? 0;
     this.categoryId = product.categoryId;

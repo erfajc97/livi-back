@@ -63,11 +63,25 @@ export class CategoriesService {
       return new PaginatedResponseDto(categories, total, page, limit);
     }
 
-    return this.categoriesRepository.find({
+    const categories = await this.categoriesRepository.find({
       where,
       relations: ['marcas'],
       order: { name: 'ASC' },
     });
+
+    // Productos ACTIVOS por categoría: la tienda oculta del menú las categorías
+    // vacías (p. ej. Accesorios mientras no existan productos).
+    const counts = await this.productsRepository
+      .createQueryBuilder('p')
+      .select('p.categoryId', 'categoryId')
+      .addSelect('COUNT(*)', 'count')
+      .where('p.isActive = :active', { active: true })
+      .groupBy('p.categoryId')
+      .getRawMany<{ categoryId: string; count: string }>();
+    const countByCategory = new Map(counts.map((c) => [String(c.categoryId), Number(c.count)]));
+    return categories.map((c) =>
+      Object.assign(c, { activeProductCount: countByCategory.get(String(c.id)) ?? 0 }),
+    );
   }
 
   async findOneCategory(id: number): Promise<Category> {

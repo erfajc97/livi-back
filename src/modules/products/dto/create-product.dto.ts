@@ -8,6 +8,7 @@ import {
   IsArray,
   ValidateNested,
   Min,
+  MaxLength,
   IsUrl,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -132,6 +133,12 @@ export class CreateProductDto {
   @IsString()
   @IsOptional()
   pairsWith?: string;
+
+  @ApiPropertyOptional({ example: 'Navidad', description: 'Etiqueta de la tarjeta (esquina superior izquierda), texto libre', maxLength: 40 })
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  label?: string;
 
   @ApiPropertyOptional({ example: '["Mini","Midi","Full"]', description: 'Tallas disponibles como JSON array de strings (selector "Talla" de la ficha)' })
   @IsString()

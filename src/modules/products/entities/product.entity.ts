@@ -48,6 +48,10 @@ export class Product {
   @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true })
   discount: number;
 
+  // Etiqueta opcional de la tarjeta ("Navidad", "Nuevo"…), texto libre.
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  label: string | null;
+
   @Column({ default: 0 })
   salesCount: number;
 

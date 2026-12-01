@@ -30,6 +30,7 @@ import {
 } from './templates/order-status-emails';
 import { getAbandonedCartEmailHtml } from './templates/abandoned-cart-email';
 import { getWelcomeEmailHtml } from './templates/welcome-email';
+import { getWelcomeCouponEmailHtml } from './templates/welcome-coupon-email';
 import { getAdminNewOrderEmailHtml } from './templates/admin-new-order-email';
 import { BRAND_NAME, brandLogoAttachment } from './templates/base-layout';
 import { OrderEmailData, OrderEmailItem } from './email.types';
@@ -213,6 +214,27 @@ export class EmailService {
       'Bienvenido a LIVI — LIVI',
       getWelcomeEmailHtml(firstName, this.frontendUrl),
       'Correo de bienvenida',
+    );
+  }
+
+  /** Cupón de bienvenida al suscribirse al newsletter. */
+  async sendWelcomeCouponEmail(
+    email: string,
+    code: string,
+    percent: number,
+    expiresAt: Date,
+  ): Promise<void> {
+    const expiresLabel = expiresAt.toLocaleDateString('es-EC', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'America/Guayaquil',
+    });
+    await this.send(
+      email,
+      `Tu ${percent}% de bienvenida — LIVI`,
+      getWelcomeCouponEmailHtml(code, percent, expiresLabel, this.frontendUrl),
+      'Correo de cupón de bienvenida',
     );
   }
 

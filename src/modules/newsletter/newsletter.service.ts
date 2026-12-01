@@ -9,6 +9,10 @@ import { Campaign, CampaignStatus } from './entities/campaign.entity';
 import { SubscribeDto } from './dto/subscribe.dto';
 import { CreateCampaignDto, UpdateCampaignDto } from './dto/send-campaign.dto';
 import { getNewsletterEmailHtml } from './templates/newsletter-email';
+import { CouponsService } from '../coupons/coupons.service';
+import { CouponType } from '../coupons/entities/coupon.entity';
+import { EmailService } from '../email/email.service';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class NewsletterService {
@@ -24,6 +28,9 @@ export class NewsletterService {
     @InjectRepository(Campaign)
     private campaignRepo: Repository<Campaign>,
     private configService: ConfigService,
+    private couponsService: CouponsService,
+    private emailService: EmailService,
+    private settingsService: SettingsService,
   ) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     if (apiKey && apiKey.startsWith('re_')) {
@@ -63,7 +70,39 @@ export class NewsletterService {
       unsubscribeToken: randomBytes(32).toString('hex'),
     });
     await this.subscriberRepo.save(subscriber);
-    return { message: '¡Gracias por suscribirte!' };
+
+    // Cupón de bienvenida (Ajustes › welcome_coupon_percent; 0 = desactivado).
+    // Best-effort: si falla, la suscripción igual queda hecha.
+    const welcomeSent = await this.sendWelcomeCoupon(dto.email).catch((err) => {
+      this.logger.warn(`No se pudo enviar el cupón de bienvenida: ${err?.message ?? err}`);
+      return false;
+    });
+    return {
+      message: welcomeSent
+        ? '¡Gracias por suscribirte! Te enviamos tu cupón de bienvenida por correo.'
+        : '¡Gracias por suscribirte!',
+    };
+  }
+
+  private async sendWelcomeCoupon(email: string): Promise<boolean> {
+    const percent = await this.settingsService.getNumber('welcome_coupon_percent', 0);
+    if (!(percent > 0 && percent <= 100)) return false;
+
+    const days = await this.settingsService.getNumber('welcome_coupon_days', 30);
+    const expiresAt = new Date(Date.now() + Math.max(1, days) * 24 * 60 * 60 * 1000);
+    const code = `BIENVENIDA-${randomBytes(3).toString('hex').toUpperCase()}`;
+    await this.couponsService.create({
+      code,
+      description: `Cupón de bienvenida (${email})`,
+      type: CouponType.PERCENTAGE,
+      value: percent,
+      maxUses: 1,
+      singleUsePerCustomer: true,
+      isActive: true,
+      expiresAt: expiresAt.toISOString(),
+    } as any);
+    await this.emailService.sendWelcomeCouponEmail(email, code, percent, expiresAt);
+    return true;
   }
 
   async unsubscribe(token: string): Promise<{ message: string }> {
