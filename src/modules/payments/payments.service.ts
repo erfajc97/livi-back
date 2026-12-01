@@ -23,6 +23,7 @@ import { CouponsService } from '../coupons/coupons.service';
 import { UsersService } from '../users/users.service';
 import { EmailService } from '../email/email.service';
 import { WalletfyService } from '../walletfy/walletfy.service';
+import { SettingsService } from '../settings/settings.service';
 import { OrderEmailData, OrderEmailItem } from '../email/email.types';
 
 const PAYPHONE_SURCHARGE_RATE = 0.06; // 6%
@@ -47,6 +48,7 @@ export class PaymentsService {
     private usersService: UsersService,
     private emailService: EmailService,
     private walletfyService: WalletfyService,
+    private settingsService: SettingsService,
   ) {}
 
   /**
@@ -106,6 +108,8 @@ export class PaymentsService {
       deliveryCost: Number(order.deliveryCost ?? 0),
       payphoneSurcharge: Number(order.payphoneSurcharge ?? 0),
       couponDiscount: Number(order.couponDiscount ?? 0),
+      isGift: order.isGift === true,
+      giftMessage: order.giftMessage ?? undefined,
       total: Number(order.total),
       items: emailItems,
     };
@@ -210,6 +214,18 @@ export class PaymentsService {
             );
           }
 
+          // Stock real, validado en el servidor (el carrito del navegador puede
+          // estar viejo o manipulado): el color/talla pedido debe tener unidades.
+          const available = this.stockService.availableUnits(variation.product, variation);
+          if (item.quantity > available) {
+            const label = [variation.name, variation.size].filter(Boolean).join(' · ') || variation.product.name;
+            throw new BadRequestException(
+              available > 0
+                ? `Solo quedan ${available} unidades en ${label}`
+                : `Agotado en ${label}`,
+            );
+          }
+
           const price = item.priceOverride ?? Number(variation.price || variation.product.price);
           const itemSubtotal = price * item.quantity;
           subtotal += itemSubtotal;
@@ -239,6 +255,15 @@ export class PaymentsService {
 
           if (!product.isActive) {
             throw new BadRequestException(`Product ${item.productId} is not active`);
+          }
+
+          const availableUnits = this.stockService.availableUnits(product);
+          if (item.quantity > availableUnits) {
+            throw new BadRequestException(
+              availableUnits > 0
+                ? `Solo quedan ${availableUnits} unidades de ${product.name}`
+                : `Agotado: ${product.name}`,
+            );
           }
 
           const price = item.priceOverride ?? Number(product.price);
@@ -291,6 +316,16 @@ export class PaymentsService {
         }
       }
       const afterDiscount = Math.max(0, subtotal - couponDiscount);
+
+      // Envío gratis desde un monto (Ajustes › free_shipping_threshold; 0 o
+      // vacío = desactivado). Se evalúa sobre subtotal − cupón, en el servidor.
+      const freeShippingThreshold = await this.settingsService.getNumber(
+        'free_shipping_threshold',
+        0,
+      );
+      if (freeShippingThreshold > 0 && afterDiscount >= freeShippingThreshold) {
+        deliveryCost = 0;
+      }
       const isPayphone = dto.paymentMethod === 'PAYPHONE';
       const payphoneSurcharge = isPayphone
         ? Math.round((afterDiscount + deliveryCost) * PAYPHONE_SURCHARGE_RATE * 100) / 100
@@ -322,6 +357,8 @@ export class PaymentsService {
         shippingAddress: dto.shippingAddress,
         shippingCity: dto.shippingCity,
         notes: dto.notes,
+        isGift: dto.isGift === true,
+        giftMessage: dto.isGift ? (dto.giftMessage?.trim().slice(0, 180) || null) : null,
         items: orderItems,
       });
 
@@ -466,7 +503,7 @@ export class PaymentsService {
       }
 
       if (product) {
-        await this.stockService.deductStock(product, item.quantity, queryRunner);
+        await this.stockService.deductStock(product, item.quantity, queryRunner, item.productVariationId);
       }
       item.stockDeductedAt = now;
       await queryRunner.manager.save(OrderItem, item);

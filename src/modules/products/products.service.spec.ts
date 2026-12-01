@@ -60,7 +60,7 @@ describe('ProductsService.bulkCreate (importación Excel)', () => {
       }),
     };
 
-    service = new ProductsService(productsRepository, variationsRepository, dataSource);
+    service = new ProductsService(productsRepository, variationsRepository, dataSource, { syncProductStock: jest.fn() } as any);
     // findOne hace query con relaciones; lo aislamos del test unitario.
     jest.spyOn(service, 'findOne').mockResolvedValue({ id: 99 } as any);
   });

@@ -14,6 +14,7 @@ import { ProductsModule } from '../products/products.module';
 import { CouponsModule } from '../coupons/coupons.module';
 import { UsersModule } from '../users/users.module';
 import { EmailModule } from '../email/email.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { EmailModule } from '../email/email.module';
     CouponsModule,
     UsersModule,
     EmailModule,
+    SettingsModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService, PayPhoneService, CloudinaryService, OrderNotificationService],

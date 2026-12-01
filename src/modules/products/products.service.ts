@@ -17,6 +17,7 @@ import { ProductResponseDto } from './dto/product-response.dto';
 import { orderedGallery } from './dto/product-image-response.dto';
 import { FilterProductsDto } from './dto/filter-products.dto';
 import { PaginatedResponseDto } from '../../common/dto/pagination.dto';
+import { StockService } from './stock.service';
 
 @Injectable()
 export class ProductsService {
@@ -26,6 +27,7 @@ export class ProductsService {
     @InjectRepository(ProductVariation)
     private variationsRepository: Repository<ProductVariation>,
     private dataSource: DataSource,
+    private stockService: StockService,
   ) {}
 
   async create(createProductDto: CreateProductDto): Promise<ProductResponseDto> {
@@ -38,7 +40,7 @@ export class ProductsService {
       await this.createVariantsFromDto(savedProduct, variants);
     }
 
-    return this.findOne(savedProduct.id);
+    return this.findOne(savedProduct.id, false, true);
   }
 
   /** Crea las variaciones (colores, tamaños…) enviadas en el alta del producto. */
@@ -72,11 +74,13 @@ export class ProductsService {
             `${slug}-${variantSlug}${v.size ? `-${String(v.size).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-')}` : ''}-${product.id}${i > 0 ? `-${i}` : ''}`,
           colorHex: v.colorHex?.trim() || undefined,
           size: v.size?.trim() || undefined,
+          stock: v.stock != null ? Number(v.stock) : null,
           isActive: v.isActive ?? true,
         });
       });
     if (rows.length) {
       await this.variationsRepository.save(rows);
+      await this.stockService.syncProductStock(product.id, this.variationsRepository.manager);
     }
   }
 
@@ -186,7 +190,11 @@ export class ProductsService {
     return products.map((product) => new ProductResponseDto(product));
   }
 
-  async findOne(id: number, includeVariations: boolean = false): Promise<ProductResponseDto> {
+  async findOne(
+    id: number,
+    includeVariations: boolean = false,
+    isAdmin: boolean = false,
+  ): Promise<ProductResponseDto> {
     const relations = ['category', 'marca', 'images', 'videos'];
     if (includeVariations) {
       relations.push(
@@ -204,6 +212,12 @@ export class ProductsService {
     });
 
     if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    // Un producto dado de baja no se muestra en la tienda: la URL responde 404.
+    // El admin sí lo ve (para poder editarlo y reactivarlo).
+    if (!product.isActive && !isAdmin) {
       throw new NotFoundException(`Product with ID ${id} not found`);
     }
 
@@ -344,6 +358,7 @@ export class ProductsService {
             imageUrl: images[0]?.url ?? undefined,
             colorHex: v.colorHex ?? undefined,
             size: v.size ?? undefined,
+            stock: v.stock ?? undefined,
           };
         });
       }
@@ -389,7 +404,7 @@ export class ProductsService {
     Object.assign(product, sanitized);
     const updatedProduct = await this.productsRepository.save(product);
 
-    return this.findOne(updatedProduct.id);
+    return this.findOne(updatedProduct.id, false, true);
   }
 
   /**

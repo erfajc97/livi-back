@@ -5,6 +5,7 @@ import { ProductVariation } from './entities/product-variation.entity';
 import { ProductOptionValue } from './entities/product-option-value.entity';
 import { Product } from './entities/product.entity';
 import { CreateProductVariationDto } from './dto/create-product-variation.dto';
+import { StockService } from './stock.service';
 import { UpdateProductVariationDto } from './dto/update-product-variation.dto';
 import { ProductVariationResponseDto } from './dto/product-variation-response.dto';
 
@@ -33,6 +34,7 @@ export class ProductVariationsService {
     private optionValuesRepository: Repository<ProductOptionValue>,
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
+    private stockService: StockService,
   ) {}
 
   async create(createVariationDto: CreateProductVariationDto): Promise<ProductVariationResponseDto> {
@@ -101,6 +103,7 @@ export class ProductVariationsService {
       name,
       colorHex: createVariationDto.colorHex,
       size,
+      stock: createVariationDto.stock ?? null,
       isActive: createVariationDto.isActive ?? true,
     });
 
@@ -108,6 +111,7 @@ export class ProductVariationsService {
       variation.optionValues = optionValues;
     }
     const savedVariation = await this.variationsRepository.save(variation);
+    await this.stockService.syncProductStock(savedVariation.productId, this.variationsRepository.manager);
 
     return this.findOne(savedVariation.id);
   }
@@ -199,8 +203,12 @@ export class ProductVariationsService {
     if (updateVariationDto.isActive !== undefined) {
       variation.isActive = updateVariationDto.isActive;
     }
+    if (updateVariationDto.stock !== undefined) {
+      variation.stock = updateVariationDto.stock;
+    }
 
     const updatedVariation = await this.variationsRepository.save(variation);
+    await this.stockService.syncProductStock(updatedVariation.productId, this.variationsRepository.manager);
     return this.findOne(updatedVariation.id);
   }
 
@@ -211,6 +219,8 @@ export class ProductVariationsService {
       throw new NotFoundException(`Product variation with ID ${id} not found`);
     }
 
+    const productId = variation.productId;
     await this.variationsRepository.remove(variation);
+    await this.stockService.syncProductStock(productId, this.variationsRepository.manager);
   }
 }

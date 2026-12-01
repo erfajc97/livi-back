@@ -1,4 +1,5 @@
 import {
+  IsInt,
   IsNumber,
   IsNotEmpty,
   IsOptional,
@@ -46,6 +47,12 @@ export class CreateProductVariationDto {
   @IsString()
   @IsOptional()
   size?: string;
+
+  @ApiPropertyOptional({ example: 5, description: 'Unidades disponibles de este color/talla. Vacío = usa el stock del producto', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  stock?: number;
 
   @ApiPropertyOptional({ description: 'Array of ProductOptionValue IDs' })
   @IsArray()

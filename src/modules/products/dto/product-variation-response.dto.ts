@@ -44,8 +44,11 @@ export class ProductVariationResponseDto {
   @ApiProperty({ type: [ProductVideoResponseDto], required: false })
   videos?: ProductVideoResponseDto[];
 
-  @ApiProperty({ description: 'Available units (product-level stock)' })
+  @ApiProperty({ description: 'Available units: this variation\'s own stock, or the product stock when it has none' })
   availableQuantity: number;
+
+  @ApiProperty({ description: 'Own stock of this color/size; null = uses product stock', nullable: true })
+  stock: number | null;
 
   @ApiProperty()
   isActive: boolean;
@@ -67,9 +70,9 @@ export class ProductVariationResponseDto {
     this.size = variation.size ?? undefined;
     this.isActive = variation.isActive;
 
-    // El stock vive a nivel producto: las unidades disponibles de la
-    // variación son las unidades del producto.
-    this.availableQuantity = productStock ?? 0;
+    // Stock propio de la variante si lo lleva; si no, el del producto.
+    this.stock = variation.stock ?? null;
+    this.availableQuantity = variation.stock ?? productStock ?? 0;
 
     this.createdAt = variation.createdAt;
     this.updatedAt = variation.updatedAt;

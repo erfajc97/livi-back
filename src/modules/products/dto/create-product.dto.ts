@@ -1,6 +1,7 @@
 import {
   IsString,
   IsNotEmpty,
+  IsInt,
   IsNumber,
   IsOptional,
   IsBoolean,
@@ -44,6 +45,12 @@ export class CreateProductVariantDto {
   @IsString()
   @IsOptional()
   size?: string;
+
+  @ApiPropertyOptional({ example: 5, description: 'Unidades de este color/talla (vacío = stock del producto)', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  stock?: number;
 
   @ApiPropertyOptional({ example: true, default: true })
   @IsBoolean()

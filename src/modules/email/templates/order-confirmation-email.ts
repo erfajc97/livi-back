@@ -5,6 +5,7 @@ import {
   itemsTable,
   orderFacts,
   paragraph,
+  giftBlock,
   shippingBlock,
   totalsTable,
   whatsappClosing,
@@ -21,6 +22,7 @@ function orderBody(data: OrderEmailData, intro: string, lead: string): string {
     ${itemsTable(data.items)}
     ${totalsTable(data)}
     ${shippingBlock(data)}
+    ${giftBlock(data)}
     ${whatsappClosing(data.orderNumber)}
   `;
 }

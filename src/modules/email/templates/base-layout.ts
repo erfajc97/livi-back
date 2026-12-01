@@ -356,6 +356,21 @@ export function totalsTable(data: {
   </table>`;
 }
 
+/** Aviso de regalo + mensaje de la tarjeta (solo si el pedido es de regalo). */
+export function giftBlock(data: { isGift?: boolean; giftMessage?: string }): string {
+  if (!data.isGift) return '';
+  return `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;border:1px solid ${C.line};background:#FBF8F1;">
+    <tr>
+      <td style="padding:18px 20px;">
+        ${sectionTitle('Pedido de regalo')}
+        <p style="margin:0 0 6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${C.soft};">Va en empaque de regalo, sin precios y con tarjeta escrita a mano.</p>
+        ${data.giftMessage ? `<p style="margin:0;font-family:${SERIF};font-size:17px;line-height:1.5;color:${C.ink};font-style:italic;">“${escapeHtml(data.giftMessage)}”</p>` : ''}
+      </td>
+    </tr>
+  </table>`;
+}
+
 /** Dirección y forma de entrega. */
 export function shippingBlock(data: {
   deliveryMethod?: string;

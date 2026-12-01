@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsOptional, IsArray, ValidateNested, Min, IsEnum } from 'class-validator';
+import { IsNumber, IsString, IsOptional, IsArray, IsBoolean, MaxLength, ValidateNested, Min, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -84,4 +84,15 @@ export class CreatePaymentDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @ApiPropertyOptional({ description: 'Pedido de regalo (sin precios, con tarjeta)' })
+  @IsBoolean()
+  @IsOptional()
+  isGift?: boolean;
+
+  @ApiPropertyOptional({ description: 'Mensaje de la tarjeta de regalo (máx. 180 caracteres)', maxLength: 180 })
+  @IsString()
+  @MaxLength(180)
+  @IsOptional()
+  giftMessage?: string;
 }

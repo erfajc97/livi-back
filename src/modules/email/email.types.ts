@@ -67,6 +67,9 @@ export interface OrderEmailData {
   deliveryCost?: number;
   payphoneSurcharge?: number;
   couponDiscount?: number;
+  /** Pedido de regalo: el taller lo envía sin precios y con tarjeta escrita a mano. */
+  isGift?: boolean;
+  giftMessage?: string;
   total: number;
   items: OrderEmailItem[];
 }

@@ -57,6 +57,13 @@ export class Order {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   couponDiscount: number;
 
+  // Pedido de regalo: va sin precios y con tarjeta escrita a mano.
+  @Column({ default: false })
+  isGift: boolean;
+
+  @Column({ type: 'varchar', length: 180, nullable: true })
+  giftMessage: string | null;
+
   // Total amount (subtotal + deliveryCost + surcharge - couponDiscount)
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   total: number;

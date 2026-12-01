@@ -611,7 +611,7 @@ export class OrdersService {
       }
 
       if (product) {
-        await this.stockService.deductStock(product, item.quantity, queryRunner);
+        await this.stockService.deductStock(product, item.quantity, queryRunner, item.productVariationId);
       }
       item.stockDeductedAt = now;
       await queryRunner.manager.save(OrderItem, item);
@@ -640,7 +640,7 @@ export class OrdersService {
       }
 
       if (product) {
-        await this.stockService.restoreStock(product, item.quantity, queryRunner);
+        await this.stockService.restoreStock(product, item.quantity, queryRunner, item.productVariationId);
       }
     }
   }

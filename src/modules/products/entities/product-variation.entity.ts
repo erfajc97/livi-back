@@ -64,6 +64,11 @@ export class ProductVariation {
   })
   optionValues: ProductOptionValue[];
 
+  // Unidades de ESTE color/talla. NULL = la variante no lleva stock propio y
+  // se vende con el stock del producto (comportamiento anterior).
+  @Column({ type: 'int', nullable: true })
+  stock: number | null;
+
   @Column({ default: true })
   isActive: boolean;
 

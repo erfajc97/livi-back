@@ -18,6 +18,8 @@ import { ProductResponseDto } from './dto/product-response.dto';
 import { FilterProductsDto } from './dto/filter-products.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
+import { OptionalAuth } from '../../common/decorators/optional-auth.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/constants/roles.enum';
@@ -66,7 +68,7 @@ export class ProductsController {
   }
 
   @Get(':id')
-  @Public()
+  @OptionalAuth()
   @ApiOperation({
     summary: 'Get product by ID',
     description: 'Retrieve a specific product by ID with all details including variations'
@@ -78,9 +80,11 @@ export class ProductsController {
   findOne(
     @Param('id') id: string,
     @Query('includeVariations') includeVariations?: string,
+    @CurrentUser() user?: { role?: string } | null,
   ) {
     const include = includeVariations !== 'false';
-    return this.productsService.findOne(+id, include);
+    // Inactivo => 404 para el público; el admin (token) sí lo ve.
+    return this.productsService.findOne(+id, include, user?.role === Role.ADMIN);
   }
 
   @Patch(':id')

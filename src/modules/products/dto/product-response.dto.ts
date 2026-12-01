@@ -74,7 +74,7 @@ export class ProductResponseDto {
     required: false,
     description: 'Compact list of active variations for cards',
   })
-  formats?: { id: number; name?: string; price: number; imageUrl?: string; colorHex?: string; size?: string }[];
+  formats?: { id: number; name?: string; price: number; imageUrl?: string; colorHex?: string; size?: string; stock?: number }[];
 
   @ApiProperty({ type: [ProductVariationResponseDto], required: false })
   variations?: ProductVariationResponseDto[];
@@ -153,6 +153,7 @@ export class ProductResponseDto {
               imageUrl: images[0]?.url ?? undefined,
               colorHex: v.colorHex ?? undefined,
               size: v.size ?? undefined,
+              stock: v.stock ?? undefined,
             };
           })
         : undefined);

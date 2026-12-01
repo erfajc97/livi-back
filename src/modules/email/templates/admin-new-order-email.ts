@@ -1,6 +1,7 @@
 import {
   baseEmailLayout,
   escapeHtml,
+  giftBlock,
   itemsTable,
   paragraph,
   shippingBlock,
@@ -31,6 +32,7 @@ export function getAdminNewOrderEmailHtml(data: OrderEmailData): string {
     ${itemsTable(data.items)}
     ${totalsTable(data)}
     ${shippingBlock(data)}
+    ${giftBlock(data)}
     ${paragraph(
       data.paymentMethod === 'TRANSFERENCIA'
         ? `Pago por transferencia: valida el comprobante desde el panel de administración.`

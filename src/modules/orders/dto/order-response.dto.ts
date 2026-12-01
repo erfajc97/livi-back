@@ -33,6 +33,12 @@ export class OrderResponseDto {
   @ApiProperty({ description: 'Coupon discount' })
   couponDiscount: number;
 
+  @ApiProperty({ description: 'Pedido de regalo (sin precios, con tarjeta)' })
+  isGift: boolean;
+
+  @ApiProperty({ description: 'Mensaje de la tarjeta de regalo', nullable: true })
+  giftMessage: string | null;
+
   @ApiProperty({ example: 360.0, description: 'Total order amount' })
   total: number;
 
@@ -121,6 +127,8 @@ export class OrderResponseDto {
     this.deliveryCost = Number(order.deliveryCost || 0);
     this.payphoneSurcharge = Number(order.payphoneSurcharge || 0);
     this.couponDiscount = Number(order.couponDiscount || 0);
+    this.isGift = order.isGift === true;
+    this.giftMessage = order.giftMessage ?? null;
     this.total = Number(order.total || 0);
     this.customerName = order.customerName;
     this.customerEmail = order.customerEmail;
