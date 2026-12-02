@@ -20,3 +20,9 @@ export function getDeliveryCost(method?: string): number {
 export function requiresShipment(method?: string): boolean {
   return Boolean(method?.startsWith('SERVIENTREGA'));
 }
+
+/** Ajuste de envío gratis desde un monto (Ajustes › free_shipping_threshold; 0 = desactivado). */
+export const FREE_SHIPPING_THRESHOLD_KEY = 'free_shipping_threshold';
+
+/** Recargo de la pasarela (PayPhone) cuando la venta manual se cobra con tarjeta. */
+export const CARD_SURCHARGE_RATE = 0.06;

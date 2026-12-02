@@ -5,7 +5,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
+import { UserAddress } from './entities/user-address.entity';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,7 +20,28 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
+    @InjectRepository(UserAddress)
+    private addressesRepository: Repository<UserAddress>,
   ) {}
+
+  /**
+   * El perfil del cliente guarda sus datos de envío como direcciones
+   * (user_addresses), no en las columnas de users. Para que el admin vea todo
+   * lo registrado se completan los campos vacíos con la dirección
+   * predeterminada (o la más reciente).
+   */
+  private mergeAddress(user: User, addrs: UserAddress[]): UserResponseDto {
+    const dto = new UserResponseDto(user);
+    const a = addrs.find((x) => x.isDefault) ?? addrs[0];
+    if (a) {
+      dto.phone = dto.phone || a.telefono;
+      dto.province = dto.province || a.provincia;
+      dto.city = dto.city || a.ciudad;
+      dto.address = dto.address || a.direccion;
+      dto.reference = dto.reference || a.referencia;
+    }
+    return dto;
+  }
 
   /** El correo identifica a la cuenta: se guarda y se compara en minúsculas. */
   private normalizeEmail(email: string): string {
@@ -310,7 +332,18 @@ export class UsersService {
 
   async findAll(): Promise<UserResponseDto[]> {
     const users = await this.usersRepository.find({ order: { createdAt: 'DESC' } });
-    return users.map((user) => new UserResponseDto(user));
+    const addrs = users.length
+      ? await this.addressesRepository.find({
+          where: { userId: In(users.map((u) => u.id)) },
+          order: { createdAt: 'DESC' },
+        })
+      : [];
+    return users.map((user) =>
+      this.mergeAddress(
+        user,
+        addrs.filter((a) => Number(a.userId) === Number(user.id)),
+      ),
+    );
   }
 
   async findOne(id: number): Promise<UserResponseDto> {
@@ -320,7 +353,11 @@ export class UsersService {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
-    return new UserResponseDto(user);
+    const addrs = await this.addressesRepository.find({
+      where: { userId: id },
+      order: { createdAt: 'DESC' },
+    });
+    return this.mergeAddress(user, addrs);
   }
 
   /**

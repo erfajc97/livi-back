@@ -41,6 +41,10 @@ export class Category {
   @Column({ default: true })
   isActive: boolean;
 
+  /** Categoría "estrella": solo estas salen como filtro en la tienda. */
+  @Column({ default: false })
+  isFeatured: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

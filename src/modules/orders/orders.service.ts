@@ -14,10 +14,13 @@ import { Transaction } from '../finance/entities/transaction.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CreateManualOrderDto } from './dto/create-manual-order.dto';
 import {
+  CARD_SURCHARGE_RATE,
+  FREE_SHIPPING_THRESHOLD_KEY,
   getDeliveryCost,
   requiresShipment,
 } from '../../common/constants/delivery-methods';
 import { User } from '../users/entities/user.entity';
+import { UserAddress } from '../users/entities/user-address.entity';
 import { UsersService } from '../users/users.service';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
@@ -27,6 +30,8 @@ import { CartService } from '../cart/cart.service';
 import { StockService } from '../products/stock.service';
 import { EmailService } from '../email/email.service';
 import { WalletfyService } from '../walletfy/walletfy.service';
+import { CouponsService, CouponValidationResult } from '../coupons/coupons.service';
+import { SettingsService } from '../settings/settings.service';
 import { OrderEmailData, OrderEmailItem } from '../email/email.types';
 
 @Injectable()
@@ -50,6 +55,8 @@ export class OrdersService {
     private emailService: EmailService,
     private usersService: UsersService,
     private walletfyService: WalletfyService,
+    private couponsService: CouponsService,
+    private settingsService: SettingsService,
   ) {}
 
   /**
@@ -81,6 +88,13 @@ export class OrdersService {
       deliveryMethod: order.deliveryMethod,
       shippingAddress: order.shippingAddress,
       shippingCity: order.shippingCity,
+      // Solo cuando recibe una persona distinta del comprador.
+      recipientName:
+        order.recipientName &&
+        order.recipientName.trim().toLowerCase() !==
+          String(order.customerName ?? '').trim().toLowerCase()
+          ? order.recipientName
+          : undefined,
       subtotal: Number(order.subtotal ?? order.total),
       deliveryCost: Number(order.deliveryCost ?? 0),
       payphoneSurcharge: Number(order.payphoneSurcharge ?? 0),
@@ -242,7 +256,12 @@ export class OrdersService {
   /**
    * Create a new order
    */
-  async create(createOrderDto: CreateOrderDto, userId: number): Promise<OrderResponseDto> {
+  async create(
+    createOrderDto: CreateOrderDto,
+    userId: number,
+    /** Solo ventas manuales (admin): precio unitario por línea, mismo orden que `items`. */
+    priceOverrides?: (number | undefined)[],
+  ): Promise<OrderResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -252,7 +271,7 @@ export class OrdersService {
       const orderItems: OrderItem[] = [];
       let total = 0;
 
-      for (const itemDto of createOrderDto.items) {
+      for (const [itemIndex, itemDto] of createOrderDto.items.entries()) {
         // Validate that either productId or productVariationId is provided, but not both
         if (!itemDto.productId && !itemDto.productVariationId) {
           throw new BadRequestException(
@@ -338,6 +357,10 @@ export class OrdersService {
             'Each order item must have either productId or productVariationId',
           );
         }
+
+        // Línea de combo en venta manual: el precio del combo repartido manda.
+        const forced = priceOverrides?.[itemIndex];
+        if (forced != null && Number.isFinite(forced) && forced >= 0) price = forced;
 
         // Ensure price was set (TypeScript safety check)
         if (price === 0) {
@@ -937,41 +960,136 @@ export class OrdersService {
   async createManualOrder(dto: CreateManualOrderDto): Promise<OrderResponseDto> {
     const customer = await this.resolveManualSaleCustomer(dto);
     const needsShipment = requiresShipment(dto.deliveryMethod);
+    // Destinatario distinto del comprador: con Servientrega necesita dirección
+    // completa; con retiro o entrega personal solo nombre y teléfono.
+    const recipient = dto.recipient;
+    if (recipient && needsShipment) {
+      const missing = (
+        [
+          ['provincia', recipient.province],
+          ['ciudad', recipient.city],
+          ['dirección', recipient.address],
+          ['referencia', recipient.reference],
+        ] as [string, string | undefined][]
+      )
+        .filter(([, v]) => !v?.trim())
+        .map(([k]) => k);
+      if (missing.length) {
+        throw new BadRequestException(
+          `Faltan datos de quien recibe para el envío: ${missing.join(', ')}`,
+        );
+      }
+    }
     // El costo del envío sale de la tabla del servidor, no del panel: la venta
     // manual cobra lo mismo que la tienda por la misma entrega.
-    const deliveryCost = getDeliveryCost(dto.deliveryMethod);
+    // Entrega personal / coordinada: el monto lo digita el admin (default 0).
+    const isPersonalDelivery = dto.deliveryMethod === 'ENTREGA_PERSONAL';
+    let deliveryCost = isPersonalDelivery
+      ? Math.max(0, Number(dto.shippingCost ?? 0) || 0)
+      : getDeliveryCost(dto.deliveryMethod);
+    const deliveryNote = dto.deliveryNote?.trim();
 
     const orderDto: CreateOrderDto = {
       items: dto.items,
       paymentMethod: dto.paymentMethod,
       shippingAddress: customer.address,
       shippingCity: customer.city,
-      notes: dto.notes || '[Venta manual]',
+      notes: [dto.notes || '[Venta manual]', deliveryNote && `Entrega: ${deliveryNote}`]
+        .filter(Boolean)
+        .join(' | '),
     };
 
-    const created = await this.create(orderDto, customer.userId);
+    // Cupón validado en el servidor sobre los ítems reales (producto/categoría).
+    // Antes de crear la orden: si no aplica, no queda nada a medias.
+    let couponRes: CouponValidationResult | null = null;
+    if (dto.couponCode?.trim()) {
+      couponRes = await this.validateManualSaleCoupon(dto, customer.userId);
+      if (!couponRes.valid) throw new BadRequestException(couponRes.message);
+    }
+
+    const created = await this.create(
+      orderDto,
+      customer.userId,
+      dto.items.map((it) => it.priceOverride),
+    );
 
     // Descuento y envío antes de cerrar, para que el total guardado sea el que
-    // se cobró: subtotal - descuento + envío.
-    const discount = Math.max(0, dto.discountAmount ?? 0);
-    if (discount > 0 || deliveryCost > 0) {
-      const order = await this.ordersRepository.findOne({ where: { id: created.id } });
-      if (order) {
-        const subtotal = Number(order.subtotal ?? order.total);
+    // se cobró: subtotal - descuento + envío (+ recargo de tarjeta).
+    let discount = Math.max(0, dto.discountAmount ?? 0);
+    if (couponRes) {
+      // Con cupón el servidor manda: reemplaza el descuento manual. Un cupón de
+      // envío gratis no descuenta, pero deja el envío en 0.
+      discount = couponRes.freeShipping ? discount : Number(couponRes.discount) || 0;
+      if (couponRes.freeShipping) deliveryCost = 0;
+    }
+    const isCard = String(dto.paymentMethod ?? '').toUpperCase() === 'TARJETA';
+    const order = await this.ordersRepository.findOne({ where: { id: created.id } });
+    if (order) {
+      const subtotal = Number(order.subtotal ?? order.total);
+      const afterDiscount = Math.max(0, subtotal - discount);
+      // Envío gratis desde un monto (Ajustes › free_shipping_threshold; 0 =
+      // desactivado), igual que el checkout. El monto que digita el admin en una
+      // entrega coordinada no se toca.
+      if (!isPersonalDelivery && deliveryCost > 0) {
+        const threshold = await this.settingsService.getNumber(
+          FREE_SHIPPING_THRESHOLD_KEY,
+          0,
+        );
+        if (threshold > 0 && afterDiscount >= threshold) deliveryCost = 0;
+      }
+      if (discount > 0 || deliveryCost > 0 || isCard) {
         // El descuento queda registrado como tal y no rebajando el subtotal: si
         // no, el correo muestra subtotal y total que no cuadran entre sí.
         order.couponDiscount = discount;
         order.deliveryCost = deliveryCost;
-        order.total = Math.max(0, subtotal - discount) + deliveryCost;
+        const base = afterDiscount + deliveryCost;
+        // Pago con tarjeta: recargo de la pasarela sobre (subtotal - descuento + envío).
+        const cardFee = isCard ? Math.round(base * CARD_SURCHARGE_RATE * 100) / 100 : 0;
+        order.payphoneSurcharge = cardFee;
+        order.total = base + cardFee;
         await this.ordersRepository.save(order);
       }
+    }
+
+    if (couponRes?.coupon && customer.userId) {
+      await this.couponsService
+        .recordUsage(Number(couponRes.coupon.id), customer.userId, created.id)
+        .catch((err) =>
+          console.error('[Orders] recordUsage (venta manual) falló:', err?.message),
+        );
     }
 
     const finalized = await this.finalizeManualSale(created.id, {
       customer,
       deliveryMethod: dto.deliveryMethod,
       needsShipment,
+      recipient,
     });
+
+    // "Guardar esta dirección en la cuenta del cliente": queda a nombre de quien recibe.
+    if (
+      recipient?.saveToCustomer &&
+      recipient.address?.trim() &&
+      recipient.city?.trim() &&
+      customer.userId
+    ) {
+      await this.dataSource
+        .getRepository(UserAddress)
+        .save({
+          userId: customer.userId,
+          alias: `Recibe: ${recipient.firstName.trim()}`.slice(0, 50),
+          provincia: recipient.province?.trim() || customer.province || '',
+          ciudad: recipient.city.trim(),
+          direccion: recipient.address.trim(),
+          referencia: recipient.reference?.trim() || null,
+          telefono: recipient.phone.trim().slice(0, 20),
+          recipientName: `${recipient.firstName} ${recipient.lastName}`.trim(),
+          isDefault: false,
+        } as any)
+        .catch((err) =>
+          console.error('[Orders] guardar dirección del destinatario falló:', err?.message),
+        );
+    }
 
     const data = this.buildOrderEmailData(finalized);
 
@@ -994,6 +1112,48 @@ export class OrdersService {
       );
 
     return this.findOne(created.id, customer.userId);
+  }
+
+  /**
+   * Valida el cupón de una venta manual sobre las líneas reales (con el precio
+   * del combo ya repartido), resolviendo producto y categoría de cada una.
+   */
+  private async validateManualSaleCoupon(
+    dto: CreateManualOrderDto,
+    userId?: number,
+  ): Promise<CouponValidationResult> {
+    const productIds = new Set<number>();
+    const categoryIds = new Set<number>();
+    let orderAmount = 0;
+
+    for (const it of dto.items) {
+      let product: Product | null = null;
+      let variation: ProductVariation | null = null;
+      if (it.productVariationId) {
+        variation = await this.productVariationsRepository.findOne({
+          where: { id: it.productVariationId },
+          relations: ['product'],
+        });
+        product = variation?.product ?? null;
+      } else if (it.productId) {
+        product = await this.productsRepository.findOne({ where: { id: it.productId } });
+      }
+      if (!product) continue;
+      productIds.add(Number(product.id));
+      if (product.categoryId != null) categoryIds.add(Number(product.categoryId));
+      const price = it.priceOverride ?? Number(variation?.price || product.price);
+      orderAmount += price * Number(it.quantity);
+    }
+
+    return this.couponsService.validate(
+      {
+        code: dto.couponCode as string,
+        orderAmount,
+        productIds: [...productIds],
+        categoryIds: [...categoryIds],
+      },
+      userId,
+    );
   }
 
   /**
@@ -1045,6 +1205,24 @@ export class OrdersService {
       }
     }
 
+    // Dirección guardada elegida por el admin: snapshot en la orden, no toca el perfil.
+    let chosen: { address: string; city: string; province: string } | null = null;
+    if (dto.addressId) {
+      const addr = await this.dataSource
+        .getRepository(UserAddress)
+        .findOneBy({ id: dto.addressId as any, userId: user.id as any });
+      if (!addr) {
+        throw new NotFoundException('Dirección no encontrada para este cliente');
+      }
+      chosen = {
+        address: addr.referencia
+          ? `${addr.direccion} (Ref: ${addr.referencia})`
+          : addr.direccion,
+        city: addr.ciudad,
+        province: addr.provincia,
+      };
+    }
+
     // Completa la ficha del cliente con lo que el admin acaba de capturar, sin
     // pisar datos que el cliente ya tenía cargados en su cuenta.
     const patch: Partial<User> = {};
@@ -1070,9 +1248,11 @@ export class OrdersService {
       email: (input?.email?.trim() || user.email) ?? '',
       phone: input?.phone?.trim() || user.phone || undefined,
       cedula: input?.cedula?.trim() || user.cedula || undefined,
-      city: input?.city?.trim() || user.city || undefined,
-      province: input?.province?.trim() || user.province || undefined,
-      address: input?.address?.trim() || user.address || undefined,
+      city: chosen?.city || input?.city?.trim() || user.city || undefined,
+      province:
+        chosen?.province || input?.province?.trim() || user.province || undefined,
+      address:
+        chosen?.address || input?.address?.trim() || user.address || undefined,
     };
   }
 
@@ -1088,6 +1268,7 @@ export class OrdersService {
       customer: ManualSaleCustomer;
       deliveryMethod?: string;
       needsShipment: boolean;
+      recipient?: CreateManualOrderDto['recipient'];
     },
   ): Promise<Order> {
     const queryRunner = this.dataSource.createQueryRunner();
@@ -1124,6 +1305,26 @@ export class OrdersService {
       order.shippingCity = customer.city ?? order.shippingCity;
       order.shippingProvince = customer.province ?? order.shippingProvince;
       if (opts.deliveryMethod) order.deliveryMethod = opts.deliveryMethod;
+
+      // Quién recibe (snapshot): por defecto el comprador; con destinatario, la
+      // dirección de envío y los datos de la guía salen a su nombre.
+      const r = opts.recipient;
+      if (r) {
+        order.recipientName = `${r.firstName} ${r.lastName}`.trim();
+        order.recipientPhone = r.phone.trim();
+        order.recipientCedula = r.cedula?.trim() || null;
+        if (r.address?.trim()) {
+          order.shippingAddress = r.reference?.trim()
+            ? `${r.address.trim()} (Ref: ${r.reference.trim()})`
+            : r.address.trim();
+        }
+        if (r.city?.trim()) order.shippingCity = r.city.trim();
+        if (r.province?.trim()) order.shippingProvince = r.province.trim();
+      } else {
+        order.recipientName = customer.name;
+        order.recipientPhone = customer.phone ?? null;
+        order.recipientCedula = customer.cedula ?? null;
+      }
 
       await this.deductStockForOrder(order, queryRunner);
       await this.createCogsTransactionsForOrder(order, queryRunner, now);

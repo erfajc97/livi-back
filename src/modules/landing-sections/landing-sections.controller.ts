@@ -8,7 +8,12 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { CloudinaryService } from '../../common/services/cloudinary.service';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { SectionPlacement } from './entities/landing-section.entity';
 import { LandingSectionsService } from './landing-sections.service';
@@ -25,7 +30,27 @@ import { Role } from '../../common/constants/roles.enum';
 @ApiTags('landing-sections')
 @Controller('landing-sections')
 export class LandingSectionsController {
-  constructor(private readonly landingSectionsService: LandingSectionsService) {}
+  constructor(
+    private readonly landingSectionsService: LandingSectionsService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
+
+  @Post('upload-image')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiBearerAuth('JWT-auth')
+  @Roles(Role.ADMIN)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 8 * 1024 * 1024 } }))
+  @ApiOperation({ summary: 'Sube una imagen para una sección (campo `file`) y devuelve su URL' })
+  async uploadImage(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('Falta el archivo `file`');
+    const { url } = await this.cloudinaryService.uploadFile(file, 'landing', [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/avif',
+    ]);
+    return { url };
+  }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)

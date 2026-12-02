@@ -12,6 +12,8 @@ import { CartModule } from '../cart/cart.module';
 import { ProductsModule } from '../products/products.module';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
+import { CouponsModule } from '../coupons/coupons.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -21,6 +23,9 @@ import { UsersModule } from '../users/users.module';
     EmailModule,
     // La venta manual abre cuenta al cliente nuevo que llega por redes.
     UsersModule,
+    // Cupón y envío gratis de la venta manual se validan en el servidor.
+    CouponsModule,
+    SettingsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

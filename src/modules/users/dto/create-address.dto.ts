@@ -57,6 +57,15 @@ export class CreateAddressDto {
   telefono: string;
 
   @ApiPropertyOptional({
+    example: 'María Pérez',
+    description: 'Nombre de quien recibe en esta dirección, si no es el dueño de la cuenta',
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
+  recipientName?: string;
+
+  @ApiPropertyOptional({
     example: false,
     description: 'Marcar como dirección predeterminada (desmarca las demás)',
     default: false,

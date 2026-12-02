@@ -37,6 +37,21 @@ export class LandingSectionsService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     try {
+      // Tipos de sección y estrella de categorías (idempotente; prod no siempre
+      // corre synchronize/migraciones).
+      for (const q of [
+        `ALTER TABLE "landing_sections" ADD COLUMN IF NOT EXISTS "type" varchar(20) NOT NULL DEFAULT 'products'`,
+        `ALTER TABLE "landing_sections" ADD COLUMN IF NOT EXISTS "body" text`,
+        `ALTER TABLE "landing_sections" ADD COLUMN IF NOT EXISTS "imageUrl" varchar`,
+        `ALTER TABLE "landing_sections" ADD COLUMN IF NOT EXISTS "items" jsonb NOT NULL DEFAULT '[]'`,
+        `ALTER TABLE "categories" ADD COLUMN IF NOT EXISTS "isFeatured" boolean NOT NULL DEFAULT false`,
+      ]) {
+        await this.landingSectionsRepository.query(q);
+      }
+    } catch (err) {
+      this.logger.error('No se pudieron asegurar columnas nuevas', err instanceof Error ? err.stack : err);
+    }
+    try {
       await this.landingSectionsRepository.query(`
         ALTER TABLE "landing_sections"
         ADD COLUMN IF NOT EXISTS "productOrder" integer[] NOT NULL DEFAULT '{}'

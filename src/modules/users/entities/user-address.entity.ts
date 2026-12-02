@@ -42,6 +42,10 @@ export class UserAddress {
   @Column()
   telefono: string;
 
+  // Quién recibe en esta dirección, si no es el dueño de la cuenta (opcional).
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  recipientName: string | null;
+
   @Column({ default: false })
   isDefault: boolean;
 

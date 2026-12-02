@@ -68,6 +68,17 @@ export class Order {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   total: number;
 
+  // Quién recibe el paquete (snapshot). Por defecto el comprador; en una venta
+  // manual puede ser otra persona y la guía de Servientrega sale a su nombre.
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  recipientName: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  recipientPhone: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  recipientCedula: string | null;
+
   // Customer info (for guest checkout)
   @Column({ nullable: true })
   customerName: string;

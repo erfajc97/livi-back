@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsInt, IsBoolean, IsOptional, IsArray, IsEnum, Min } from 'class-validator';
-import { SectionPlacement } from '../entities/landing-section.entity';
+import { SectionPlacement, SectionType, SectionItem } from '../entities/landing-section.entity';
 
 export class CreateLandingSectionDto {
   @ApiProperty({ example: 'ÚLTIMOS INGRESOS' })
@@ -21,6 +21,26 @@ export class CreateLandingSectionDto {
   @IsOptional()
   @IsEnum(SectionPlacement)
   placement?: SectionPlacement;
+
+  @ApiProperty({ enum: SectionType, required: false, description: 'products | categories | look' })
+  @IsOptional()
+  @IsEnum(SectionType)
+  type?: SectionType;
+
+  @ApiProperty({ required: false, description: 'Texto (tipo look)' })
+  @IsOptional()
+  @IsString()
+  body?: string | null;
+
+  @ApiProperty({ required: false, description: 'Imagen principal (tipo look)' })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string | null;
+
+  @ApiProperty({ required: false, description: 'Mosaicos [{label,imageUrl,href}] (tipo categories)' })
+  @IsOptional()
+  @IsArray()
+  items?: SectionItem[];
 
   @ApiProperty({ example: true, required: false })
   @IsOptional()

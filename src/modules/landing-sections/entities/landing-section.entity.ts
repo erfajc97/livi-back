@@ -15,6 +15,19 @@ export enum SectionPlacement {
   CART = 'cart',
 }
 
+/** Tipo de bloque: carrusel de productos, mosaicos de categoría o "look". */
+export enum SectionType {
+  PRODUCTS = 'products',
+  CATEGORIES = 'categories',
+  LOOK = 'look',
+}
+
+export interface SectionItem {
+  label: string;
+  imageUrl: string;
+  href?: string;
+}
+
 @Entity('landing_sections')
 export class LandingSection {
   @PrimaryGeneratedColumn({ type: 'bigint' })
@@ -28,6 +41,21 @@ export class LandingSection {
 
   @Column({ type: 'varchar', length: 20, default: SectionPlacement.HOME })
   placement: SectionPlacement;
+
+  @Column({ type: 'varchar', length: 20, default: SectionType.PRODUCTS })
+  type: SectionType;
+
+  /** Texto descriptivo (tipo look). */
+  @Column({ type: 'text', nullable: true })
+  body: string | null;
+
+  /** Imagen principal (tipo look). */
+  @Column({ type: 'varchar', nullable: true })
+  imageUrl: string | null;
+
+  /** Mosaicos configurables (tipo categories): nombre + imagen + enlace. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  items: SectionItem[];
 
   @Column({ default: true })
   isActive: boolean;

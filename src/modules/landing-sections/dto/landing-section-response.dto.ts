@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ProductResponseDto } from '../../products/dto/product-response.dto';
-import { LandingSection, SectionPlacement } from '../entities/landing-section.entity';
+import { LandingSection, SectionPlacement, SectionType, SectionItem } from '../entities/landing-section.entity';
 
 export class LandingSectionResponseDto {
   @ApiProperty({ example: 1 })
@@ -14,6 +14,18 @@ export class LandingSectionResponseDto {
 
   @ApiProperty({ enum: SectionPlacement, example: SectionPlacement.HOME })
   placement: SectionPlacement;
+
+  @ApiProperty({ enum: SectionType })
+  type: SectionType;
+
+  @ApiProperty({ required: false })
+  body: string | null;
+
+  @ApiProperty({ required: false })
+  imageUrl: string | null;
+
+  @ApiProperty({ required: false })
+  items: SectionItem[];
 
   @ApiProperty({ example: true })
   isActive: boolean;
@@ -32,6 +44,10 @@ export class LandingSectionResponseDto {
     this.title = section.title;
     this.order = section.order;
     this.placement = section.placement;
+    this.type = section.type ?? SectionType.PRODUCTS;
+    this.body = section.body ?? null;
+    this.imageUrl = section.imageUrl ?? null;
+    this.items = section.items ?? [];
     this.isActive = section.isActive;
     this.createdAt = section.createdAt;
     this.updatedAt = section.updatedAt;

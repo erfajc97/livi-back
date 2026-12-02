@@ -376,6 +376,7 @@ export function shippingBlock(data: {
   deliveryMethod?: string;
   shippingAddress?: string;
   shippingCity?: string;
+  recipientName?: string;
 }): string {
   if (!data.shippingAddress && !data.deliveryMethod) return '';
   const address = [data.shippingAddress, data.shippingCity]
@@ -390,6 +391,7 @@ export function shippingBlock(data: {
       <td style="padding:18px 20px;">
         ${sectionTitle('Dirección de entrega')}
         ${method ? `<p style="margin:0 0 6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${C.soft};">${escapeHtml(method)}</p>` : ''}
+        ${data.recipientName ? `<p style="margin:0 0 6px;font-family:${SANS};font-size:13px;line-height:1.6;color:${C.soft};">Lo recibe: ${escapeHtml(data.recipientName)}${data.shippingCity ? ` · ${escapeHtml(data.shippingCity)}` : ''}</p>` : ''}
         ${address ? `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${C.ink};">${address}</p>` : ''}
       </td>
     </tr>

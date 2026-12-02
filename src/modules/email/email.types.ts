@@ -63,6 +63,8 @@ export interface OrderEmailData {
   deliveryMethod?: string;
   shippingAddress?: string;
   shippingCity?: string;
+  /** Solo cuando recibe una persona distinta del comprador. */
+  recipientName?: string;
   subtotal: number;
   deliveryCost?: number;
   payphoneSurcharge?: number;

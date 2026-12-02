@@ -87,6 +87,18 @@ export class OrderResponseDto {
   @ApiPropertyOptional({ example: 'USA', description: 'Shipping country' })
   shippingCountry?: string;
 
+  @ApiPropertyOptional({ description: 'Quién recibe el paquete (si no hay destinatario distinto, el comprador)' })
+  recipientName?: string;
+
+  @ApiPropertyOptional()
+  recipientPhone?: string;
+
+  @ApiPropertyOptional()
+  recipientCedula?: string;
+
+  @ApiProperty({ description: 'true cuando recibe una persona distinta del comprador' })
+  recipientIsDifferent: boolean;
+
   @ApiPropertyOptional({ example: 'Please handle with care', description: 'Order notes' })
   notes?: string;
 
